@@ -1,0 +1,13 @@
+# Entorno virtual (lo maneja uv)
+.venv/
+
+# Variables de entorno (NUNCA subir las API keys)
+.env
+
+# Cache de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# uv
+.uv/

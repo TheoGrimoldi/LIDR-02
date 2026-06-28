@@ -1,0 +1,23 @@
+"""Punto de entrada de la aplicacion FastAPI."""
+
+from fastapi import FastAPI
+
+from app.routers import estimations
+
+app = FastAPI(
+    title="Estimador CAG",
+    description=(
+        "Genera estimaciones de software a partir de transcripciones de reuniones, "
+        "usando arquitectura CAG (contexto estatico inyectado en el prompt)."
+    ),
+    version="0.1.0",
+)
+
+# Registramos el router de estimaciones bajo el prefijo /api/v1
+app.include_router(estimations.router, prefix="/api/v1", tags=["estimations"])
+
+
+@app.get("/health", tags=["health"])
+def health():
+    """Endpoint de salud: confirma que el servicio esta vivo."""
+    return {"status": "ok"}
