@@ -12,8 +12,8 @@ from app.config import settings
 from app.context.examples import ESTIMATION_EXAMPLES
 
 
-def _build_system_prompt() -> str:
-    """Construye el system prompt inyectando los ejemplos de estimaciones previas."""
+def build_system_prompt() -> str:
+    """Construye el system prompt inyectando los ejemplos de estimaciones previas (CAG)."""
     examples_text = ""
     for i, ex in enumerate(ESTIMATION_EXAMPLES, start=1):
         examples_text += f"\n### Ejemplo {i}\n"
@@ -53,7 +53,7 @@ def _generate_with_anthropic(transcription: str) -> dict:
         model=settings.anthropic_model,
         max_tokens=settings.max_tokens,
         temperature=settings.temperature,
-        system=_build_system_prompt(),       # <-- contexto estatico (CAG)
+        system=build_system_prompt(),        # <-- contexto estatico (CAG)
         messages=[
             {"role": "user", "content": transcription},  # <-- la nueva transcripcion
         ],
@@ -66,3 +66,33 @@ def _generate_with_anthropic(transcription: str) -> dict:
         "input_tokens": response.usage.input_tokens,
         "output_tokens": response.usage.output_tokens,
     }
+
+
+def stream_estimation(transcription: str, metrics: dict | None = None):
+    """
+    Genera la estimacion en STREAMING (token a token).
+
+    Es un generador: va devolviendo (yield) trozos de texto a medida que el modelo
+    los produce. Reutiliza el MISMO system prompt CAG que generate_estimation.
+
+    Si se pasa un dict `metrics`, al terminar el stream se completa con el modelo
+    y los tokens usados (utiles para mostrar en la interfaz).
+    """
+    client = Anthropic(api_key=settings.anthropic_api_key)
+
+    with client.messages.stream(
+        model=settings.anthropic_model,
+        max_tokens=settings.max_tokens,
+        temperature=settings.temperature,
+        system=build_system_prompt(),       # <-- mismo contexto CAG
+        messages=[{"role": "user", "content": transcription}],
+    ) as stream:
+        for text in stream.text_stream:
+            yield text  # cada trozo se muestra al instante en la interfaz
+
+        # Al terminar, capturamos los metadatos de la llamada
+        if metrics is not None:
+            final = stream.get_final_message()
+            metrics["model"] = final.model
+            metrics["input_tokens"] = final.usage.input_tokens
+            metrics["output_tokens"] = final.usage.output_tokens
