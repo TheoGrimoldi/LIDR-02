@@ -1,58 +1,70 @@
-# LIDR - 02 | Estimador CAG (FastAPI + LLM)
+# LIDR - 02 | Estimador (FastAPI + LLM + prompts versionados)
 
-Proyecto 1 del curso. Servicio **FastAPI** que recibe la transcripción de una reunión
-y devuelve una **estimación de software** generada por un LLM, usando arquitectura
-**CAG** (Cache Augmented Generation): el contexto estático (ejemplos de estimaciones
-previas) viaja inyectado en el prompt en cada llamada — sin base de datos ni retrieval.
+Proyecto 1 del curso. Servicio **FastAPI** que recibe la descripción de un proyecto
+y devuelve una **estimación de software** generada por un LLM. La interfaz es un
+**formulario tipado** en Streamlit, y el prompt vive en **templates Jinja2 versionados**.
 
 ## Arquitectura
 
 ```
-POST /api/v1/estimate  →  routers/estimations.py  →  services/llm_service.py  →  LLM
-                                                            ↑
-                                              context/examples.py (CAG: few-shot)
+[Streamlit form] --POST /api/v1/estimate--> [FastAPI]
+                                                │
+                          render_estimation_prompt()  (Jinja2: system + user)
+                                                │
+                                          llm_service.complete()  -->  LLM
 ```
 
 | Carpeta / archivo | Responsabilidad |
 |---|---|
-| `app/main.py` | App FastAPI, registro de routers, endpoint `/health` |
+| `app/main.py` | App FastAPI, routers, endpoint `/health` |
 | `app/config.py` | Configuración con Pydantic `BaseSettings` (lee `.env`) |
-| `app/routers/estimations.py` | Endpoint HTTP + schemas de request/response |
-| `app/services/llm_service.py` | Lógica: construye el prompt CAG y llama al LLM |
-| `app/context/examples.py` | Datos estáticos inyectados (estimaciones de ejemplo) |
+| `app/schemas.py` | Contrato tipado: enums + `EstimationRequest` / `EstimationResponse` |
+| `app/routers/estimations.py` | Endpoint `POST /api/v1/estimate` |
+| `app/services/llm_service.py` | `complete(system, user)`: llama al modelo |
+| `app/prompts/loader.py` | `render_estimation_prompt(request, version)` (Jinja2) |
+| `app/prompts/estimation/v1/*.j2` | Templates del prompt (system / user / examples) |
+| `streamlit_app.py` | Cliente: formulario que hace POST al servicio |
+| `tests/prompts/` | Tests del template (sin tocar APIs) |
 
 ## Setup
 
 ```bash
-# 1. Instalar dependencias (uv crea el entorno virtual automáticamente)
-uv sync
-
-# 2. Configurar variables de entorno
-copy .env.example .env      # luego editar .env y pegar tu API key
+uv sync                       # instala dependencias y crea el entorno
+copy .env.example .env        # luego editar .env y pegar tu ANTHROPIC_API_KEY
 ```
 
 El `.env` contiene la API key y **no se sube a GitHub** (está en `.gitignore`).
 
-## Ejecutar
+## Levantar el proyecto (dos procesos)
 
 ```bash
+# Terminal 1 — servicio IA (FastAPI)
 uv run uvicorn app.main:app --reload
+
+# Terminal 2 — cliente (Streamlit)
+uv run streamlit run streamlit_app.py
 ```
 
-- Documentación interactiva (Swagger): http://localhost:8000/docs
-- Health check: http://localhost:8000/health
+- Backend / Swagger: http://localhost:8000/docs
+- Cliente (formulario): http://localhost:8501
 
-## Probar el endpoint
+## Ejecutar los tests
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/estimate ^
-  -H "Content-Type: application/json" ^
-  -d "{\"transcription\": \"El cliente necesita una landing page con formulario de contacto integrado con HubSpot y un blog. El diseño ya existe en Figma. Plazo: 4 semanas.\"}"
+uv run pytest
 ```
 
-O directamente desde Swagger UI en `/docs`.
+Los tests del template (`tests/prompts/`) verifican que el prompt se renderiza
+bien según las opciones (formato de salida, nivel de detalle, descripción).
+Corren en milisegundos y **no llaman al modelo**.
+
+## Prompts versionados
+
+Los prompts están en `app/prompts/estimation/<version>/`. El endpoint usa `v1`
+por defecto y acepta `?prompt_version=v2` para cambiar de versión sin tocar el
+código. Esta convención (`v1/`, `v2/`) hace el versionado explícito y trazable.
 
 ## Proveedor y modelo
 
-- Proveedor: **Anthropic** (configurable a OpenAI vía `LLM_PROVIDER` en `.env`)
+- Proveedor: **Anthropic** (configurable vía `LLM_PROVIDER` en `.env`)
 - Modelo: `claude-haiku-4-5-20251001`

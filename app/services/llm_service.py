@@ -96,3 +96,24 @@ def stream_estimation(transcription: str, metrics: dict | None = None):
             metrics["model"] = final.model
             metrics["input_tokens"] = final.usage.input_tokens
             metrics["output_tokens"] = final.usage.output_tokens
+
+
+def complete(system: str, user: str) -> str:
+    """
+    Llamada simple al modelo con los mensajes `system` y `user` SEPARADOS.
+
+    A diferencia de generate_estimation (que arma el prompt internamente con los
+    ejemplos CAG), aqui el prompt llega ya construido desde fuera (el loader de
+    Jinja2). El service solo se encarga de hablar con el proveedor.
+    """
+    client = Anthropic(api_key=settings.anthropic_api_key)
+
+    response = client.messages.create(
+        model=settings.anthropic_model,
+        max_tokens=settings.max_tokens,
+        temperature=settings.temperature,
+        system=system,                                  # role: system
+        messages=[{"role": "user", "content": user}],   # role: user
+    )
+
+    return response.content[0].text

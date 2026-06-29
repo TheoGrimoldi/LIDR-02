@@ -1,82 +1,78 @@
 """
-Interfaz conversacional (Streamlit) para el Estimador CAG.
+Cliente Streamlit del Estimador (sesión 04).
 
-Reutiliza la MISMA logica y el MISMO contexto CAG que el endpoint FastAPI:
-importa el system prompt y la funcion de streaming desde app.services.llm_service.
+Sustituye el chat por un FORMULARIO TIPADO. Al enviar, arma un EstimationRequest
+y hace POST /api/v1/estimate al servicio IA (FastAPI), que renderiza el prompt
+con Jinja2 y llama al modelo. Acotar las opciones (en vez de texto libre) reduce
+la variabilidad del resultado.
 
-Ejecutar:  uv run streamlit run streamlit_app.py
+Requiere el backend corriendo en OTRA terminal:
+    uv run uvicorn app.main:app --reload
+
+Ejecutar este cliente:
+    uv run streamlit run streamlit_app.py
 """
 
-import time
-
+import httpx
 import streamlit as st
 
-from app.config import settings
-from app.context.examples import ESTIMATION_EXAMPLES
-from app.services.llm_service import build_system_prompt, stream_estimation
+API_URL = "http://localhost:8000/api/v1/estimate"
 
-st.set_page_config(page_title="Estimador CAG", page_icon="🧮", layout="wide")
-st.title("🧮 Estimador CAG — Chat")
-st.caption("Pegá la transcripción de una reunión y recibí una estimación de software.")
+# Los valores coinciden EXACTAMENTE con los enums del servicio (app/schemas.py).
+PROJECT_TYPES = ["mobile_app", "web_saas", "internal_tool", "data_pipeline"]
+DETAIL_LEVELS = ["summary", "medium", "detailed"]
+OUTPUT_FORMATS = ["phases_table", "line_items", "narrative"]
 
-# --- Estado de la sesion: historial + metricas de la ultima llamada ---
-# st.session_state persiste mientras la pestania este abierta.
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "last_metrics" not in st.session_state:
-    st.session_state.last_metrics = None
+st.set_page_config(page_title="Estimador — Formulario", page_icon="🧮", layout="centered")
+st.title("🧮 Estimador de software")
+st.caption("Completá el formulario y recibí una estimación generada por el modelo.")
 
-# --- Mostrar el historial previo (Nivel 1: la conversacion persiste) ---
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+# --- Formulario tipado (Parte 1 del ejercicio) ---
+with st.form("estimation_form"):
+    description = st.text_area(
+        "Descripción del proyecto",
+        height=200,
+        placeholder="Describí el proyecto a estimar (mínimo 20 caracteres)...",
+    )
 
-# --- Input del usuario ---
-if prompt := st.chat_input("Pegá aquí la transcripción de la reunión..."):
-    # Guardar y pintar el mensaje del usuario
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        project_type = st.selectbox("Tipo de proyecto", PROJECT_TYPES)
+    with col2:
+        detail_level = st.selectbox("Nivel de detalle", DETAIL_LEVELS)
+    with col3:
+        output_format = st.selectbox("Formato de salida", OUTPUT_FORMATS)
 
-    # --- Respuesta del asistente en STREAMING (Nivel 2) ---
-    with st.chat_message("assistant"):
-        metrics = {}
-        start = time.perf_counter()
+    submitted = st.form_submit_button("Generar estimación")
 
-        def _gen():
-            # st.write_stream consume este generador y va pintando cada trozo
-            yield from stream_estimation(prompt, metrics)
+# --- Al enviar: POST al servicio IA ---
+if submitted:
+    if len(description.strip()) < 20:
+        st.warning("La descripción debe tener al menos 20 caracteres.")
+        st.stop()
 
-        full_response = st.write_stream(_gen())
-        metrics["elapsed_s"] = round(time.perf_counter() - start, 2)
-        st.session_state.last_metrics = metrics
+    payload = {
+        "description": description,
+        "project_type": project_type,
+        "detail_level": detail_level,
+        "output_format": output_format,
+    }
 
-    # Guardar la respuesta completa en el historial
-    st.session_state.messages.append({"role": "assistant", "content": full_response})
+    with st.spinner("Generando estimación..."):
+        try:
+            resp = httpx.post(API_URL, json=payload, timeout=120)
+            resp.raise_for_status()
+        except httpx.ConnectError:
+            st.error(
+                "No se pudo conectar al servicio. ¿Está corriendo el backend? "
+                "Abrí otra terminal y ejecutá: `uv run uvicorn app.main:app --reload`"
+            )
+            st.stop()
+        except httpx.HTTPStatusError as exc:
+            st.error(f"Error {exc.response.status_code}: {exc.response.text}")
+            st.stop()
 
-# --- Panel lateral: visibilidad del contexto CAG + metricas (Nivel 3) ---
-with st.sidebar:
-    st.header("⚙️ Contexto CAG")
-
-    st.write(f"**Proveedor:** {settings.llm_provider}")
-    st.write(f"**Modelo:** {settings.anthropic_model}")
-
-    st.subheader("📊 Última llamada")
-    m = st.session_state.last_metrics
-    if m:
-        st.write(f"**Modelo:** {m.get('model', '-')}")
-        st.write(f"**Tokens entrada:** {m.get('input_tokens', '-')}")
-        st.write(f"**Tokens salida:** {m.get('output_tokens', '-')}")
-        st.write(f"**Tiempo:** {m.get('elapsed_s', '-')} s")
-    else:
-        st.write("_Todavía no hay llamadas._")
-
-    st.subheader("🧠 System prompt activo")
-    with st.expander("Ver system prompt (solo lectura)"):
-        st.code(build_system_prompt(), language="markdown")
-
-    st.subheader("📚 Contexto estático inyectado (CAG)")
-    for i, ex in enumerate(ESTIMATION_EXAMPLES, start=1):
-        with st.expander(f"Ejemplo {i}"):
-            st.markdown(f"**Resumen de la reunión:** {ex['meeting_summary']}")
-            st.markdown(ex["estimation"])
+    data = resp.json()
+    st.subheader("Estimación")
+    st.markdown(data["text"])
+    st.caption(f"prompt_version: {data['prompt_version']}")

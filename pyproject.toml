@@ -7,8 +7,15 @@ requires-python = ">=3.12"
 dependencies = [
     "anthropic>=0.112.0",
     "fastapi>=0.138.1",
+    "httpx>=0.28.1",
+    "jinja2>=3.1.6",
     "pydantic-settings>=2.14.2",
+    "pytest>=9.1.1",
     "python-dotenv>=1.2.2",
     "streamlit>=1.58.0",
     "uvicorn[standard]>=0.49.0",
 ]
+
+[tool.pytest.ini_options]
+# Permite que los tests hagan `import app` desde la raiz del proyecto.
+pythonpath = ["."]
