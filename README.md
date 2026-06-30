@@ -1,52 +1,69 @@
-# LIDR - 02 | Estimador (FastAPI + LLM + prompts versionados)
+# LIDR - 02 | Estimador conversacional (FastAPI + memoria + adjuntos)
 
-Proyecto 1 del curso. Servicio **FastAPI** que recibe la descripción de un proyecto
-y devuelve una **estimación de software** generada por un LLM. La interfaz es un
-**formulario tipado** en Streamlit, y el prompt vive en **templates Jinja2 versionados**.
+Proyecto 1 del curso. Servicio **FastAPI** que estima proyectos de software a partir
+de una conversación, con **memoria conversacional** (recuerda el proyecto entre turnos)
+y soporte de **adjuntos** (PDF / Word). El cliente es una interfaz Streamlit.
 
-## Arquitectura
+## Arquitectura conversacional (sesión 05)
 
 ```
-[Streamlit form] --POST /api/v1/estimate--> [FastAPI]
-                                                │
-                          render_estimation_prompt()  (Jinja2: system + user)
-                                                │
-                                          llm_service.complete()  -->  LLM
+POST /sessions                      -> crea sesión, devuelve session_id
+POST /sessions/{id}/estimate        -> multipart: transcript + adjuntos
+        │
+        ├─ extrae texto de adjuntos (Camino B)
+        ├─ inyecta project_metadata (memoria) en el system prompt (Jinja2)
+        ├─ llama al LLM con: system + historial (ventana deslizante) + nuevo turno
+        └─ actualiza historial + extrae metadata (2ª llamada al LLM)
 ```
 
-| Carpeta / archivo | Responsabilidad |
+**Historial ≠ Memoria:**
+- **Historial** (`ConversationHistory`): el array `messages` que viaja al LLM. Se acota
+  con **ventana deslizante** (`MAX_TURNS = 6` pares, configurable).
+- **Memoria** (`ProjectMetadata`): los hechos del proyecto (nombre, equipo, tecnologías,
+  alcance). Vive aparte y se inyecta en el system prompt cada turno.
+
+| Archivo | Responsabilidad |
 |---|---|
-| `app/main.py` | App FastAPI, routers, endpoint `/health` |
-| `app/config.py` | Configuración con Pydantic `BaseSettings` (lee `.env`) |
-| `app/schemas.py` | Contrato tipado: enums + `EstimationRequest` / `EstimationResponse` |
-| `app/routers/estimations.py` | Endpoint `POST /api/v1/estimate` |
-| `app/services/llm_service.py` | `complete(system, user)`: llama al modelo |
-| `app/prompts/loader.py` | `render_estimation_prompt(request, version)` (Jinja2) |
-| `app/prompts/estimation/v1/*.j2` | Templates del prompt (system / user / examples) |
-| `streamlit_app.py` | Cliente: formulario que hace POST al servicio |
-| `tests/prompts/` | Tests del template (sin tocar APIs) |
+| `app/sessions.py` | `ConversationHistory` (ventana deslizante) + `ProjectMetadata` + store en memoria |
+| `app/attachments.py` | Extracción de texto de PDF/Word/txt (Camino B) |
+| `app/routers/sessions.py` | Endpoints `POST /sessions` y `/sessions/{id}/estimate` |
+| `app/services/llm_service.py` | `complete_messages` (con historial) + `extract_metadata` |
+| `app/prompts/estimation/v1/` | Templates Jinja2 versionados (con bloque `<project_metadata>`) |
+| `streamlit_app.py` | Cliente conversacional (sesión + uploader + panel de memoria) |
+
+## Decisiones (lo que pide el entregable)
+
+**Adjuntos → Camino B (extracción local).** Extraigo el texto en el servicio con
+`pypdf` (PDF) y `python-docx` (Word), y lo concateno a la transcripción con un
+separador claro (`--- attachment: filename ---`). Elegí B sobre el camino multimodal
+porque es **independiente del proveedor**, da **más control** sobre qué entra al prompt,
+y **prepara el terreno para el chunking de RAG** del módulo 3.
+
+**Extracción de `project_metadata` → LLM extractor.** Tras cada respuesta, una segunda
+llamada al LLM devuelve un JSON con los campos del `ProjectMetadata`, fusionando lo nuevo
+con lo previo. Lo elegí sobre la heurística (regex) porque es **mucho más robusto** para
+mantener coherencia (nombre del proyecto, tecnologías) a lo largo de la conversación. El
+costo es **una llamada extra por turno**, aceptable en esta fase.
 
 ## Setup
 
 ```bash
-uv sync                       # instala dependencias y crea el entorno
+uv sync
 copy .env.example .env        # luego editar .env y pegar tu ANTHROPIC_API_KEY
 ```
-
-El `.env` contiene la API key y **no se sube a GitHub** (está en `.gitignore`).
 
 ## Levantar el proyecto (dos procesos)
 
 ```bash
-# Terminal 1 — servicio IA (FastAPI)
+# Terminal 1 — servicio IA
 uv run uvicorn app.main:app --reload
 
-# Terminal 2 — cliente (Streamlit)
+# Terminal 2 — cliente
 uv run streamlit run streamlit_app.py
 ```
 
 - Backend / Swagger: http://localhost:8000/docs
-- Cliente (formulario): http://localhost:8501
+- Cliente: http://localhost:8501
 
 ## Ejecutar los tests
 
@@ -54,15 +71,9 @@ uv run streamlit run streamlit_app.py
 uv run pytest
 ```
 
-Los tests del template (`tests/prompts/`) verifican que el prompt se renderiza
-bien según las opciones (formato de salida, nivel de detalle, descripción).
-Corren en milisegundos y **no llaman al modelo**.
-
-## Prompts versionados
-
-Los prompts están en `app/prompts/estimation/<version>/`. El endpoint usa `v1`
-por defecto y acepta `?prompt_version=v2` para cambiar de versión sin tocar el
-código. Esta convención (`v1/`, `v2/`) hace el versionado explícito y trazable.
+Los tests sustituyen la capa LLM con `monkeypatch`, así corren en milisegundos sin
+tocar la API. Cubren: render del prompt, ventana deslizante, actualización de memoria
+y que el texto de un adjunto llega al prompt.
 
 ## Proveedor y modelo
 

@@ -4,6 +4,15 @@ tipo de proyecto, el formato de salida y el nivel de detalle solicitados.
 
 Tipo de proyecto: {{ project_type }}
 
+{% if project_metadata %}
+## Hechos conocidos del proyecto en curso
+<project_metadata>
+{{ project_metadata }}
+</project_metadata>
+Mantén coherencia con estos hechos entre turnos: no cambies el nombre del
+proyecto ni contradigas el alcance ya acordado salvo que el usuario lo pida.
+{% endif %}
+
 {% include "estimation/v1/examples.j2" %}
 
 ## Formato de salida solicitado

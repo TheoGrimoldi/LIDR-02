@@ -6,6 +6,8 @@ incluye los ejemplos de contexto estatico, y enviamos la transcripcion del
 usuario como mensaje. Todo el contexto viaja en cada llamada.
 """
 
+import json
+
 from anthropic import Anthropic
 
 from app.config import settings
@@ -117,3 +119,65 @@ def complete(system: str, user: str) -> str:
     )
 
     return response.content[0].text
+
+
+def complete_messages(system: str, messages: list[dict]) -> str:
+    """
+    Igual que complete() pero acepta un ARRAY de mensajes (historial + nuevo turno).
+    Se usa en el flujo conversacional con memoria.
+    """
+    client = Anthropic(api_key=settings.anthropic_api_key)
+
+    response = client.messages.create(
+        model=settings.anthropic_model,
+        max_tokens=settings.max_tokens,
+        temperature=settings.temperature,
+        system=system,
+        messages=messages,
+    )
+
+    return response.content[0].text
+
+
+def _extract_json(raw: str) -> str:
+    """Extrae el primer objeto JSON de un texto (por si el modelo lo envuelve)."""
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return raw[start:end + 1]
+    return raw
+
+
+def extract_metadata(current, transcript: str, estimation: str):
+    """
+    Extractor de hechos del proyecto (SEGUNDA llamada al LLM).
+
+    Recibe el ProjectMetadata actual, la nueva transcripcion y la estimacion, y
+    devuelve un ProjectMetadata actualizado. Si el modelo no devuelve JSON valido,
+    conserva el metadata actual para no romper el flujo.
+
+    Import diferido de ProjectMetadata para evitar import circular.
+    """
+    from app.sessions import ProjectMetadata
+
+    system = (
+        "Eres un extractor de hechos de proyectos de software. Recibes los hechos "
+        "actuales, una nueva transcripcion y la estimacion generada. Devuelve "
+        "UNICAMENTE un objeto JSON (sin markdown, sin texto extra) con estos campos:\n"
+        '{"project_name": string|null, "assumed_team_size": entero|null, '
+        '"mentioned_technologies": [string], "agreed_scope": string}\n'
+        "Fusiona la informacion nueva con la actual sin perder hechos previos."
+    )
+    user = (
+        f"Hechos actuales (JSON): {current.model_dump_json()}\n\n"
+        f"Nueva transcripcion:\n{transcript}\n\n"
+        f"Estimacion generada:\n{estimation}\n\n"
+        "Devuelve el JSON actualizado."
+    )
+
+    raw = complete(system, user)
+    try:
+        data = json.loads(_extract_json(raw))
+        return ProjectMetadata(**data)
+    except Exception:
+        return current

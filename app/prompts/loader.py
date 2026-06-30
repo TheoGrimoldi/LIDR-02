@@ -28,10 +28,14 @@ _env = Environment(
 def render_estimation_prompt(
     request: EstimationRequest,
     version: str = "v1",
+    project_metadata: str = "",
 ) -> tuple[str, str]:
     """
     Renderiza los templates de la version indicada y devuelve (system, user)
     listos para enviar al modelo como mensajes separados.
+
+    `project_metadata` es el bloque de hechos conocidos del proyecto (memoria).
+    Si esta vacio (primera llamada de la sesion), el bloque no se renderiza.
     """
     # Pasamos los valores string de los enums (ej: "phases_table"), que es lo
     # que comparan los {% if %} dentro de los templates.
@@ -40,6 +44,7 @@ def render_estimation_prompt(
         "project_type": request.project_type.value,
         "detail_level": request.detail_level.value,
         "output_format": request.output_format.value,
+        "project_metadata": project_metadata,
     }
 
     system = _env.get_template(f"estimation/{version}/system.j2").render(**context)

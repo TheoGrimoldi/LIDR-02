@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     max_tokens: int = 1000
     temperature: float = 0.3
 
+    # Memoria conversacional: maximo de pares user+assistant a conservar (ventana deslizante)
+    max_turns: int = 6
+
 
 # Instancia unica de configuracion que importa el resto del proyecto
 settings = Settings()
