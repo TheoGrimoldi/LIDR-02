@@ -1,8 +1,18 @@
 """Punto de entrada de la aplicacion FastAPI."""
 
+import structlog
 from fastapi import FastAPI
 
 from app.routers import estimations, sessions
+
+# Observabilidad: structlog emite los eventos (turn_observed) como JSON a stdout.
+structlog.configure(
+    processors=[
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.JSONRenderer(),
+    ]
+)
 
 app = FastAPI(
     title="Estimador CAG",

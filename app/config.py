@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Memoria conversacional: maximo de pares user+assistant a conservar (ventana deslizante)
     max_turns: int = 6
 
+    # Cap de caracteres de texto extraido de adjuntos (para medir el truncamiento)
+    max_attachment_chars: int = 60000
+
 
 # Instancia unica de configuracion que importa el resto del proyecto
 settings = Settings()

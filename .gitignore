@@ -11,3 +11,6 @@ __pycache__/
 
 # uv
 .uv/
+
+# PDFs sinteticos del stress test (se regeneran con build_pdfs.py)
+evals/stress/fixtures/*.pdf

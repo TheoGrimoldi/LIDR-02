@@ -89,6 +89,8 @@ class Session:
         self.session_id = session_id
         self.history = ConversationHistory()
         self.metadata = ProjectMetadata()
+        self.turn_count = 0
+        self.last_observation: dict | None = None  # ultimo evento turn_observed
 
 
 # Almacén en memoria del proceso (volátil a propósito en esta fase).
