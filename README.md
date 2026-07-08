@@ -79,3 +79,42 @@ y que el texto de un adjunto llega al prompt.
 
 - Proveedor: **Anthropic** (configurable vía `LLM_PROVIDER` en `.env`)
 - Modelo: `claude-haiku-4-5-20251001`
+
+## Pipeline de embeddings (sesión 7)
+
+Convierte presupuestos históricos (JSON) en vectores. Módulo en `app/embedding_pipeline/`
+(`chunker.py`, `embedder.py`, `schemas.py`, `router.py`). Requiere `OPENAI_API_KEY` en `.env`
+(usa `text-embedding-3-small`). Estrategia de chunking: **un componente del presupuesto = un
+chunk**, con el contexto del padre prependeado (contextual chunk headers).
+
+> Nota: este proyecto corre con **uv** (no Docker). Donde el enunciado usa
+> `docker compose exec ...`, aquí se usa el equivalente `uv run ...`.
+
+### Endpoint `POST /embeddings/ingest`
+
+Recibe `{"budgets": [...]}` y devuelve los chunks vectorizados + estadísticas
+(`total_budgets`, `total_chunks`, `total_tokens`, `estimated_cost_usd`). Probalo desde
+Swagger (`/docs`) o con el sample:
+
+```bash
+uv run uvicorn app.main:app --reload   # en otra terminal
+uv run python -c "import json,httpx; b=json.load(open('data/budgets_sample.json',encoding='utf-8')); print(httpx.post('http://localhost:8000/embeddings/ingest', json={'budgets': b}, timeout=120).json()['stats'])"
+```
+
+### Script `compare.py` (similitud coseno)
+
+```bash
+# Fuera del contenedor (uv):
+uv run python scripts/compare.py --text-a "..." --text-b "..."
+
+# Dentro de un contenedor (si usaras Docker):
+docker compose exec servicio_ia python scripts/compare.py --text-a "..." --text-b "..."
+```
+
+Los resultados de las tres parejas de validación están en
+`app/embedding_pipeline/SANITY_CHECK.md`.
+
+### Datos
+
+`data/budgets_sample.json` — 15 presupuestos históricos normalizados (sectores finance,
+ecommerce, healthcare, industrial). Generado para el ejercicio respetando el esquema.
