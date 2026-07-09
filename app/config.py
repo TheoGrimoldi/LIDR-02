@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Cap de caracteres de texto extraido de adjuntos (para medir el truncamiento)
     max_attachment_chars: int = 60000
 
+    # Base de datos (Postgres + pgvector). Docker expone el contenedor en el puerto 5433.
+    database_url: str = "postgresql+asyncpg://estimator:estimator@localhost:5433/estimator"
+
 
 # Instancia unica de configuracion que importa el resto del proyecto
 settings = Settings()

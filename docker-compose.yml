@@ -1,0 +1,29 @@
+# Postgres + pgvector para el pipeline de busqueda semantica (sesion 8).
+#
+# NOTA: en este proyecto la app corre con `uv` (no dockerizada), asi que aqui solo
+# levantamos la base. El puerto host es 5433 para NO chocar con un Postgres local
+# que ya corre en 5432. La app/Alembic se conectan a localhost:5433.
+#
+# Uso:
+#   docker compose up -d postgres
+#   docker compose exec postgres psql -U estimator -d estimator -c "SELECT version();"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: estimator
+      POSTGRES_USER: estimator
+      POSTGRES_PASSWORD: estimator
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estimator -d estimator"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

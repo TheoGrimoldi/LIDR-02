@@ -58,3 +58,40 @@ class IngestRequest(BaseModel):
 class IngestResponse(BaseModel):
     chunks: list[EmbeddedChunk]
     stats: dict               # total_budgets, total_chunks, total_tokens, estimated_cost_usd
+
+
+# --- Contratos de la sesion 8 (persistencia + busqueda) ---
+
+class IngestDocumentRequest(BaseModel):
+    """Un documento a ingestar = un presupuesto (content = su JSON completo)."""
+    source_path: str
+    document_type: str
+    content: dict
+
+
+class IngestDocumentResponse(BaseModel):
+    document_id: int
+    chunks_created: int
+    embedding_dimension: int
+    ingestion_time_ms: int
+
+
+class SearchRequest(BaseModel):
+    query: str
+    k: int = 5
+
+
+class SearchResultItem(BaseModel):
+    chunk_id: int
+    document_id: int
+    chunk_type: str
+    content: str
+    distance: float
+    metadata: dict
+
+
+class SearchResponse(BaseModel):
+    query: str
+    k: int
+    search_time_ms: int
+    results: list[SearchResultItem]

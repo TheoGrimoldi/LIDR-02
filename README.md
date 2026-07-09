@@ -118,3 +118,51 @@ Los resultados de las tres parejas de validación están en
 
 `data/budgets_sample.json` — 15 presupuestos históricos normalizados (sectores finance,
 ecommerce, healthcare, industrial). Generado para el ejercicio respetando el esquema.
+
+## Persistencia + búsqueda semántica (sesión 8)
+
+Persistimos el pipeline en **PostgreSQL + pgvector** y exponemos búsqueda semántica.
+
+> Nota: la app corre con **uv**; solo la base va en Docker. `docker-compose.yml` levanta
+> `pgvector/pgvector:pg16` en el puerto **5433** (para no chocar con un Postgres local en 5432).
+
+### Levantar la base y migrar
+
+```bash
+docker compose up -d postgres
+uv run alembic upgrade head          # crea extensión vector + tablas documents/chunks + índices
+```
+
+### Endpoints
+
+- **`POST /embeddings/ingest`** — persiste un presupuesto como un `document` + sus `chunks`
+  (con embedding) en una sola transacción. Devuelve `document_id`, `chunks_created`,
+  `embedding_dimension`, `ingestion_time_ms`. Responde **409** si el `source_path` ya existe.
+- **`POST /search`** — embeda la query y devuelve los `k` chunks más cercanos por distancia coseno.
+
+### Scripts
+
+```bash
+uv run uvicorn app.main:app --reload           # terminal 1
+uv run python scripts/seed.py                  # ingesta los 15 presupuestos
+uv run python scripts/query_examples.py        # 5 queries -> output_examples.txt
+```
+
+El output de las 5 queries está en `output_examples.txt`.
+
+### Decisiones de schema (justificación)
+
+- **Dos tablas (`documents` / `chunks`) y no una.** Un presupuesto produce N chunks. Una sola
+  tabla duplicaría la metadata del documento en cada fila y perdería integridad referencial.
+  Con dos tablas y `ON DELETE CASCADE`, borrar un documento borra sus chunks automáticamente.
+- **`metadata` como JSONB y no columnas.** La metadata estable (tipo de documento/chunk, fechas)
+  va en columnas tipadas; la variable o enriquecible (sector, tecnologías, alcance) va en JSONB,
+  con índice GIN para consultarla por claves arbitrarias sin migrar el schema cada vez.
+- **`cosine_distance` (`<=>`) y no L2 ni inner product.** Los embeddings de OpenAI están
+  normalizados (cosine e inner product serían equivalentes), pero usamos cosine por convención
+  RAG y para que, al añadir en el directo un índice HNSW con `vector_cosine_ops`, el operador de
+  la query y la operator class del índice estén alineados (si no coinciden, Postgres ignora el
+  índice en silencio y cae a sequential scan).
+- **Sin índice vectorial (deliberado).** El baseline es sequential scan; el impacto del índice
+  (HNSW/IVFFlat) se mide en el directo. Con este volumen (decenas de docs, cientos de chunks) el
+  sequential scan responde en cientos de ms, perfectamente aceptable.

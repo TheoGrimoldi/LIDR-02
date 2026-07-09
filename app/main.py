@@ -4,6 +4,7 @@ import structlog
 from fastapi import FastAPI
 
 from app.embedding_pipeline.router import router as embeddings_router
+from app.embedding_pipeline.search import router as search_router
 from app.routers import estimations, sessions
 
 # Observabilidad: structlog emite los eventos (turn_observed) como JSON a stdout.
@@ -28,6 +29,7 @@ app = FastAPI(
 app.include_router(estimations.router, prefix="/api/v1", tags=["estimations"])
 app.include_router(sessions.router, prefix="/api/v1", tags=["sessions"])
 app.include_router(embeddings_router, prefix="/embeddings", tags=["embeddings"])
+app.include_router(search_router, tags=["search"])
 
 
 @app.get("/health", tags=["health"])

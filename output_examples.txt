@@ -1,0 +1,50 @@
+============================================================================================
+1. Componente directo conocido (sanity check)
+Query: "REST API development with JWT authentication for financial sector"   (search_time_ms=928)
+--------------------------------------------------------------------------------------------
+  1. chunk_id=   1  dist=0.4108  [budget_component]  [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  2. chunk_id=   2  dist=0.4887  [budget_component]  [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  3. chunk_id=   3  dist=0.5442  [budget_component]  [Project: Real-time payments platform with fraud detection] [Client sector: finance | Year: 2024 | Main tech: java_sprin
+  4. chunk_id=   4  dist=0.5695  [budget_component]  [Project: Real-time payments platform with fraud detection] [Client sector: finance | Year: 2024 | Main tech: java_sprin
+  5. chunk_id=  17  dist=0.6326  [budget_component]  [Project: Crypto custody backend with hardware wallet integration] [Client sector: finance | Year: 2024 | Main tech: rus
+
+============================================================================================
+2. Reformulacion semantica (mismo sentido, otras palabras)
+Query: "secure backend service with token-based access control for banking applications"   (search_time_ms=805)
+--------------------------------------------------------------------------------------------
+  1. chunk_id=   1  dist=0.4074  [budget_component]  [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  2. chunk_id=   2  dist=0.4737  [budget_component]  [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  3. chunk_id=   3  dist=0.5506  [budget_component]  [Project: Real-time payments platform with fraud detection] [Client sector: finance | Year: 2024 | Main tech: java_sprin
+  4. chunk_id=   4  dist=0.5987  [budget_component]  [Project: Real-time payments platform with fraud detection] [Client sector: finance | Year: 2024 | Main tech: java_sprin
+  5. chunk_id=  17  dist=0.6123  [budget_component]  [Project: Crypto custody backend with hardware wallet integration] [Client sector: finance | Year: 2024 | Main tech: rus
+
+============================================================================================
+3. Dominio distinto (no deberia estar en el corpus)
+Query: "mobile application for restaurant reservations"   (search_time_ms=803)
+--------------------------------------------------------------------------------------------
+  1. chunk_id=  20  dist=0.5653  [budget_component]  [Project: Grocery delivery app with time-slot scheduling] [Client sector: ecommerce | Year: 2023 | Main tech: node_nextj
+  2. chunk_id=  19  dist=0.5872  [budget_component]  [Project: Grocery delivery app with time-slot scheduling] [Client sector: ecommerce | Year: 2023 | Main tech: node_nextj
+  3. chunk_id=  29  dist=0.6518  [budget_component]  [Project: Retail analytics platform with real-time inventory] [Client sector: ecommerce | Year: 2024 | Main tech: golang
+  4. chunk_id=   1  dist=0.6689  [budget_component]  [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  5. chunk_id=  24  dist=0.6968  [budget_component]  [Project: Online learning platform with live classes and grading] [Client sector: other | Year: 2023 | Main tech: ruby_o
+
+============================================================================================
+4. Consulta ambigua (corta y generica)
+Query: "integration with external system"   (search_time_ms=891)
+--------------------------------------------------------------------------------------------
+  1. chunk_id=  25  dist=0.5053  [budget_component]  [Project: Supply chain visibility platform with EDI integrations] [Client sector: industrial | Year: 2024 | Main tech: j
+  2. chunk_id=  26  dist=0.6002  [budget_component]  [Project: Supply chain visibility platform with EDI integrations] [Client sector: industrial | Year: 2024 | Main tech: j
+  3. chunk_id=  10  dist=0.6266  [budget_component]  [Project: Telemedicine platform with video consultations and EHR integration] [Client sector: healthcare | Year: 2024 | 
+  4. chunk_id=   3  dist=0.6441  [budget_component]  [Project: Real-time payments platform with fraud detection] [Client sector: finance | Year: 2024 | Main tech: java_sprin
+  5. chunk_id=  16  dist=0.6469  [budget_component]  [Project: Manufacturing execution system for a robotic assembly line] [Client sector: industrial | Year: 2023 | Main tec
+
+============================================================================================
+5. Consulta muy especifica (vocabulario tecnico preciso)
+Query: "migration from monolith to microservices architecture using Kubernetes"   (search_time_ms=763)
+--------------------------------------------------------------------------------------------
+  1. chunk_id=   3  dist=0.6709  [budget_component]  [Project: Real-time payments platform with fraud detection] [Client sector: finance | Year: 2024 | Main tech: java_sprin
+  2. chunk_id=  26  dist=0.6984  [budget_component]  [Project: Supply chain visibility platform with EDI integrations] [Client sector: industrial | Year: 2024 | Main tech: j
+  3. chunk_id=   1  dist=0.7027  [budget_component]  [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  4. chunk_id=  13  dist=0.7065  [budget_component]  [Project: IIoT platform for predictive maintenance of factory machines] [Client sector: industrial | Year: 2024 | Main t
+  5. chunk_id=  14  dist=0.7102  [budget_component]  [Project: IIoT platform for predictive maintenance of factory machines] [Client sector: industrial | Year: 2024 | Main t
+
